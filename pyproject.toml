@@ -30,8 +30,10 @@ lint = [
     "types-requests",
 ]
 test = [
+    "hypothesis",
     "packaging",
     "pytest",
+    "typing_extensions",
 ]
 release = [
     "build",
