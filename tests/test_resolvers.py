@@ -340,6 +340,44 @@ def test_orphaned_criteria_not_pinned():
     assert "b" not in pinned_names
 
 
+def test_result_graph_excludes_discarded_dependency():
+    dependencies: dict[tuple[str, int], list[tuple[str, set[int]]]] = {
+        ("parent", 2): [("child", {1})],
+        ("parent", 1): [],
+        ("child", 1): [("parent", {1})],
+    }
+
+    class Provider(AbstractProvider):
+        def identify(self, requirement_or_candidate):
+            return requirement_or_candidate[0]
+
+        def get_preference(self, identifier, **_):
+            return ("parent", "child").index(identifier)
+
+        def get_dependencies(self, candidate):
+            return dependencies[candidate]
+
+        def find_matches(self, identifier, requirements, incompatibilities):
+            required = tuple(requirements[identifier])
+            incompatible = set(incompatibilities[identifier])
+            return [
+                candidate
+                for candidate in dependencies
+                if candidate[0] == identifier
+                and candidate not in incompatible
+                and all(self.is_satisfied_by(r, candidate) for r in required)
+            ]
+
+        def is_satisfied_by(self, requirement, candidate):
+            return candidate[1] in requirement[1]
+
+    result = Resolver(Provider(), BaseReporter()).resolve([("parent", {1, 2})])
+
+    assert result.mapping == {"parent": ("parent", 1)}
+    assert set(result.graph) == {None, "parent"}
+    assert set(result.graph.iter_edges()) == {(None, "parent")}
+
+
 def test_circular_dependencies_of_repinned_candidate():
     """A circle must not cause endless recursion when its parent is pinned again.
 

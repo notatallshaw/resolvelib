@@ -54,6 +54,10 @@ def _build_result(state: State[RT, CT, KT]) -> Result[RT, CT, KT]:
                 pkey = all_keys[id(p)]
             except KeyError:
                 continue
+
+            # A former parent can remain pinned after losing its route to the root.
+            if pkey not in connected:
+                continue
             if pkey not in graph:
                 graph.add(pkey)
             graph.connect(pkey, key)
